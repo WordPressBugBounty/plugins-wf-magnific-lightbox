@@ -2,8 +2,18 @@
 
   'use strict';
 
+  // Lightbox texts. Error messages are fixed plain-text strings.
+  var WfmlTexts = {
+    tClose: 'Close (Esc)',
+    tLoading: 'Loading...',
+    tPrev: 'Previous (Left arrow key)',
+    tNext: 'Next (Right arrow key)',
+    tCounter: '%curr% of %total%',
+    tImageError: 'The image could not be loaded.',
+    tAjaxError: 'The content could not be loaded.'
+  };
+
   if (typeof(WfmlOptions) !== 'undefined' && WfmlOptions.lang) {
-    var WfmlTexts;
     // Load translations (if any). Loaded after jquery.magnific-popup.js and before first initialization code.
     if (WfmlOptions.lang == 'de') {
       WfmlTexts = {
@@ -12,8 +22,8 @@
         tPrev: 'Vorheriges Bild (Linke Pfeiltaste)',
         tNext: 'Nächstes Bild (Rechte Pfeiltaste)',
         tCounter: '%curr% von %total%',
-        tImageError: '<a href="%url%">Das Bild</a> konnte nicht geladen werden.',
-        tAjaxError: '<a href="%url%">Der Inhalt</a> konnte nicht geladen werden.'
+        tImageError: 'Das Bild konnte nicht geladen werden.',
+        tAjaxError: 'Der Inhalt konnte nicht geladen werden.'
       };
     } else if (WfmlOptions.lang == 'it') {
       WfmlTexts = {
@@ -22,8 +32,8 @@
         tPrev: 'Precedente',
         tNext: 'Successiva',
         tCounter: '%curr% di %total%',
-        tImageError: 'Non è possiblie caricare <a href="%url%">l\'immagine</a>.',
-        tAjaxError: 'Non è possiblie caricare <a href="%url%">il contenuto</a>.'
+        tImageError: 'Non è possibile caricare l\'immagine.',
+        tAjaxError: 'Non è possibile caricare il contenuto.'
       };
     } else if (WfmlOptions.lang == 'fr') {
       WfmlTexts = {
@@ -32,8 +42,8 @@
         tPrev: 'Image précédente (flèche gauche)',
         tNext: 'Image suivante (flèche droite)',
         tCounter: '%curr% de %total%',
-        tImageError: '<a href="%url%">L\'image</a> n\'a pas pu être chargée.',
-        tAjaxError: '<a href="%url%">Le contenu</a> n\'a pas pu être chargée.'
+        tImageError: 'L\'image n\'a pas pu être chargée.',
+        tAjaxError: 'Le contenu n\'a pas pu être chargé.'
       };
     } else if (WfmlOptions.lang == 'pt') {
       WfmlTexts = {
@@ -42,8 +52,8 @@
         tPrev: 'Anterior',
         tNext: 'Próxima',
         tCounter: '%curr% de %total%',
-        tImageError: '<a href="%url%">A imagem</a> não pode ser carregada.',
-        tAjaxError: '<a href="%url%">Arquivo</a> não encontrado.'
+        tImageError: 'A imagem não pode ser carregada.',
+        tAjaxError: 'Arquivo não encontrado.'
       };
     } else if (WfmlOptions.lang == 'ru') {
       WfmlTexts = {
@@ -52,18 +62,8 @@
         tPrev: 'Предыдущее изображение',
         tNext: 'Следующее изображение',
         tCounter: '%curr% из %total%',
-        tImageError: 'Не удалось загрузить <a href="%url%">изображение</a>.',
-        tAjaxError: 'Не удалось загрузить <a href="%url%">содержимое страницы</a>.'
-      };
-    } else {
-      WfmlTexts = {
-        tClose: 'Close (Esc)',
-        tLoading: 'Loading...',
-        tPrev: 'Previous (Left arrow key)',
-        tNext: 'Next (Right arrow key)',
-        tCounter: '%curr% of %total%',
-        tImageError: '<a href="%url%">The image</a> could not be loaded.',
-        tAjaxError: '<a href="%url%">The content</a> could not be loaded.'
+        tImageError: 'Не удалось загрузить изображение.',
+        tAjaxError: 'Не удалось загрузить содержимое страницы.'
       };
     }
 
@@ -76,10 +76,10 @@
         tCounter: WfmlTexts.tCounter // Markup for "1 of 7" counter
       },
       image: {
-        tError: WfmlTexts.tImageError // Error message when image could not be loaded
+        tError: WfmlTexts.tImageError // Error message when image could not be loaded (plain text)
       },
       ajax: {
-        tError: WfmlTexts.tAjaxError // Error message when ajax request failed
+        tError: WfmlTexts.tAjaxError // Error message when ajax request failed (plain text)
       }
     });
   }
@@ -96,6 +96,15 @@
     '</div>';
 
   var imgSelector = 'a[href*=".jpg"], a[href*=".jpeg"], a[href*=".png"], a[href*=".gif"]';
+
+  // Links in visitor comments and reviews are never handled by the lightbox.
+  var excludedContainers = '#comments, .comments-area, .comment-content, .comment-body, .wp-block-comments, .wp-block-comment-content, ' +
+    '#reviews, .woocommerce-Reviews, .commentlist, .comment-list, .comment-text, li.comment, li.review';
+
+  var imagePathPattern = /\.(jpe?g|png|gif)$/i;
+
+  // Class for links inside galleries that must not be picked up by the delegate selector.
+  var excludedClass = 'wfml-excluded';
 
   function generateRelImgSelector(rel) {
     return 'a[href*=".jpg"][rel=' + rel + '], a[href*=".jpeg"][rel=' + rel + '], a[href*=".png"][rel=' + rel + '], a[href*=".gif"][rel=' + rel + ']';
@@ -115,6 +124,72 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#039;');
+  }
+
+  function parseUrl(url) {
+    if (typeof window.URL === 'function') {
+      try {
+        return new window.URL(url, document.baseURI);
+      } catch (e) {
+        return null;
+      }
+    }
+    var a = document.createElement('a');
+    a.href = url;
+    return a;
+  }
+
+  // True if the path of the URL (without query string and fragment) ends with a supported image extension.
+  function hasImagePath(url) {
+    if (typeof url !== 'string' || url === '') {
+      return false;
+    }
+    var parsed = parseUrl(url);
+    if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
+      return false;
+    }
+    return imagePathPattern.test(parsed.pathname);
+  }
+
+  function isEligibleLink(el) {
+    var $el = $(el);
+    if ($el.is('[rel~="ugc"]') || $el.closest(excludedContainers).length !== 0) {
+      return false;
+    }
+    // Magnific Popup prefers data-mfp-src over href as image source.
+    return hasImagePath($el.attr('data-mfp-src') || $el.attr('href'));
+  }
+
+  function eligibleFilter() {
+    return isEligibleLink(this);
+  }
+
+  function popupOptions(galleryEnabled) {
+    var options = {
+      type: 'image',
+      // Status texts and titles are escaped by this script, so they are
+      // rendered the same way with every Magnific Popup version.
+      allowHTMLInStatusIndicator: true,
+      allowHTMLInTemplate: true,
+      callbacks: {
+        open: updateDescription,
+        afterChange: updateDescription
+      },
+      image: {
+        markup: imageMarkup,
+        titleSrc: titleSrc,
+        tError: escapeHtml(WfmlTexts.tImageError)
+      },
+      ajax: {
+        tError: escapeHtml(WfmlTexts.tAjaxError)
+      }
+    };
+    if (galleryEnabled) {
+      options.gallery = {
+        enabled: true
+      };
+    }
+    return options;
   }
 
   function titleSrc(item) {
@@ -158,6 +233,11 @@
     // Single Image
     $(imgSelector).each(function() {
 
+      //check that it's a real image link outside of comments
+      if (!isEligibleLink(this)) {
+        return;
+      }
+
       //check that it's not disabled for this single image
       if($(this).attr('data-wfml') === 'disabled') {
         return;
@@ -190,57 +270,31 @@
         return;
       }
 
-      $(this).magnificPopup({
-        type: 'image',
-        callbacks: {
-          open: updateDescription,
-          afterChange: updateDescription
-        },
-        image: {
-          markup: imageMarkup,
-          titleSrc: titleSrc
-        }
-      });
+      $(this).magnificPopup(popupOptions(false));
 
     });
 
     $.each(galleryRelAttrs, function(rel, selector) {
       $(selector)
+        .filter(eligibleFilter)
         .addClass('wfml-gallery-img')
-        .magnificPopup({
-          type: 'image',
-          gallery: {
-            enabled: true
-          },
-          callbacks: {
-            open: updateDescription,
-            afterChange: updateDescription
-          },
-          image: {
-            markup: imageMarkup,
-            titleSrc: titleSrc
-          },
-        });
+        .magnificPopup(popupOptions(true));
     });
 
 
     // Gallery Images
+    var galleryDelegate = $.map(imgSelector.split(','), function(part) {
+      return $.trim(part) + ':not(.' + excludedClass + ')';
+    }).join(', ');
+
     $('.gallery, .tiled-gallery, .wp-block-gallery').each(function() {
-      $(this).magnificPopup({
-        delegate: imgSelector,
-        type: 'image',
-        gallery: {
-          enabled: true
-        },
-        callbacks: {
-          open: updateDescription,
-          afterChange: updateDescription
-        },
-        image: {
-          markup: imageMarkup,
-          titleSrc: titleSrc
-        },
-      });
+      if ($(this).closest(excludedContainers).length !== 0) {
+        return;
+      }
+      $(this).find(imgSelector).not(eligibleFilter).addClass(excludedClass);
+      $(this).magnificPopup($.extend(popupOptions(true), {
+        delegate: galleryDelegate
+      }));
     });
   });
 

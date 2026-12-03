@@ -3,9 +3,9 @@ Contributors: wunderfarm
 Donate link: http://www.wunderfarm.com/
 Tags: lightbox, gallery, image, responsive, copyright
 Requires at least: 4.6
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 7.0
-Stable tag: 0.9.14
+Stable tag: 0.9.15
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -39,6 +39,10 @@ Thanks to Dmitry Semenov for the original script ([Magnific Popup](http://dimsem
 4. Truly responsive lightbox with css bases resizing
 
 == Changelog ==
+
+= 0.9.15 =
+* Security hardening of the lightbox script.
+* Updated bundled Magnific Popup library.
 
 = 0.9.14 =
 Security: fixed a stored XSS in the Classic Editor image-insertion flow by escaping the data-* attributes (data-headline/data-description/data-copyright). Fixed a related DOM-based XSS in the lightbox script, which now escapes the headline/description/copyright before displaying them. Hardened the settings page output and input sanitization (including the copyright field), escaped translated strings, and added direct-access guards to all include files.
